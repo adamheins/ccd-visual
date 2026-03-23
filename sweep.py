@@ -1,10 +1,13 @@
 """Sweep out the area of a moving line in 2D."""
+
 import numpy as np
-from PIL import Image, ImageDraw, ImageShow
 from scipy.spatial import ConvexHull
+import svg
 
 
 LENGTH = 200
+STEPS = 100
+DT = 1.0 / STEPS
 
 
 def rot(a):
@@ -14,45 +17,61 @@ def rot(a):
     return np.array([[c, -s], [s, c]])
 
 
-im = Image.new("RGBA", (700, 400), (255, 255, 255))
-d = ImageDraw.Draw(im)
+def generate_swept_area(start, linvel, angvel, add_approx=False):
+    start = np.array(start)
+    linvel = np.array(linvel)
 
-linvel = np.array([100, -50])
-angvel = -1
-steps = 100
-dt = 1. / steps
+    polys = []
 
-start = np.array([200, 100])
+    # integrate to generate the swept volume
+    for i in range(STEPS):
+        t = DT * i
 
-# integrate to generate the swept volume
-for i in range(steps - 1):
-    t = dt * i
+        p1 = start + t * linvel
+        a1 = t * angvel
+        e1 = p1 + rot(a1) @ [0, LENGTH]
 
-    p1 = start + t * linvel
-    a1 = t * angvel
-    e1 = p1 + rot(a1) @ [0, LENGTH]
+        p2 = start + (t + DT) * linvel
+        a2 = (t + DT) * angvel
+        e2 = p2 + rot(a2) @ [0, LENGTH]
 
-    p2 = start + (t + dt) * linvel
-    a2 = (t + dt) * angvel
-    e2 = p2 + rot(a2) @ [0, LENGTH]
+        points = np.array([p1, e1, p2, e2])
 
-    points = np.array([p1, e1, p2, e2])
+        hull = ConvexHull(points)
+        vertices = points[hull.vertices]
+        color = f"rgb({int(t*255)}, {int((1-t)*255)}, 0)"
+        poly = svg.Polygon(points=vertices.flatten().tolist(), stroke=color, fill=color)
+        polys.append(poly)
 
-    hull = ConvexHull(points)
-    vertices = points[hull.vertices]
-    d.polygon(vertices.flatten().tolist(), fill=(int(t * 255), 0, 0, 255))
+    # plot the quadrilateral approximation
+    if add_approx:
+        p1 = start
+        e1 = start + [0, LENGTH]
 
-# plot the quadrilateral approximation
-p1 = start
-e1 = start + [0, LENGTH]
+        p2 = start + linvel
+        e2 = p2 + rot(angvel) @ [0, LENGTH]
 
-p2 = start + linvel
-e2 = p2 + rot(angvel) @ [0, LENGTH]
+        points = np.array([p1, e1, p2, e2])
+        hull = ConvexHull(points)
+        vertices = points[hull.vertices]
+        color = "black"
+        poly = svg.Polygon(
+            points=vertices.flatten().tolist(),
+            stroke=color,
+            fill="transparent",
+            stroke_width=3,
+        )
+        polys.append(poly)
 
-points = np.array([p1, e1, p2, e2])
-hull = ConvexHull(points)
-vertices = points[hull.vertices]
-d.polygon(vertices.flatten().tolist(), outline=(0, 0, 255, 255), width=3)
+    return polys
 
-im.save("sweep.png")
-ImageShow.show(im)
+
+ele1 = generate_swept_area(
+    start=[150, 100], linvel=[100, -50], angvel=-1, add_approx=True
+)
+ele2 = generate_swept_area(
+    start=[550, 100], linvel=[100, -50], angvel=1, add_approx=True
+)
+im = svg.SVG(width=700, height=400, elements=ele1 + ele2)
+with open("sweep.svg", "w") as f:
+    f.write(str(im))
