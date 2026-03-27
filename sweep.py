@@ -2,12 +2,15 @@
 
 import numpy as np
 from scipy.spatial import ConvexHull
-import svg
+import drawsvg as draw
 
 
 LENGTH = 200
 STEPS = 100
 DT = 1.0 / STEPS
+
+COLOR_START = np.array([47, 103, 177])
+COLOR_END = np.array([191, 44, 35])
 
 
 def rot(a):
@@ -15,6 +18,11 @@ def rot(a):
     c = np.cos(a)
     s = np.sin(a)
     return np.array([[c, -s], [s, c]])
+
+
+def interp_svg_color(color1, color2, t):
+    r, g, b = (1 - t) * color1 + t * color2
+    return f"rgb({r}, {g}, {b})"
 
 
 def generate_swept_area(start, linvel, angvel, add_approx=False):
@@ -39,8 +47,15 @@ def generate_swept_area(start, linvel, angvel, add_approx=False):
 
         hull = ConvexHull(points)
         vertices = points[hull.vertices]
-        color = f"rgb({int(t*255)}, {int((1-t)*255)}, 0)"
-        poly = svg.Polygon(points=vertices.flatten().tolist(), stroke=color, fill=color)
+        color = interp_svg_color(COLOR_START, COLOR_END, t)
+        poly = draw.Lines(
+            *vertices.flatten().tolist(),
+            stroke=color,
+            fill=color,
+            close=True,
+            fill_opacity=1,
+            stroke_opacity=1,
+        )
         polys.append(poly)
 
     # plot the quadrilateral approximation
@@ -55,11 +70,12 @@ def generate_swept_area(start, linvel, angvel, add_approx=False):
         hull = ConvexHull(points)
         vertices = points[hull.vertices]
         color = "black"
-        poly = svg.Polygon(
-            points=vertices.flatten().tolist(),
+        poly = draw.Lines(
+            *vertices.flatten().tolist(),
             stroke=color,
             fill="transparent",
             stroke_width=3,
+            close=True,
         )
         polys.append(poly)
 
@@ -67,11 +83,15 @@ def generate_swept_area(start, linvel, angvel, add_approx=False):
 
 
 ele1 = generate_swept_area(
-    start=[150, 100], linvel=[100, -50], angvel=-1, add_approx=True
+    start=[100, 75], linvel=[100, -50], angvel=-1, add_approx=False
 )
 ele2 = generate_swept_area(
-    start=[550, 100], linvel=[100, -50], angvel=1, add_approx=True
+    start=[525, 75], linvel=[100, -50], angvel=1, add_approx=False
 )
-im = svg.SVG(width=700, height=400, elements=ele1 + ele2)
-with open("sweep.svg", "w") as f:
-    f.write(str(im))
+
+# TODO maybe could do this with keyframes by frame index
+
+d = draw.Drawing(700, 300)
+d.extend(ele1)
+d.extend(ele2)
+d.save_svg("sweep.svg")

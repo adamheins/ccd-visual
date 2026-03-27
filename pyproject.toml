@@ -5,7 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "drawsvg>=2.4.1",
     "numpy>=2.4.3",
     "scipy>=1.17.1",
-    "svg-py>=1.10.0",
 ]
